@@ -1,0 +1,523 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { doc, setDoc, getDoc, deleteDoc } from "firebase/firestore";
+import { db, isFirebaseConfigured } from "@/lib/firebase";
+import { consumeUsage } from "@/lib/appState";
+import { parsePhoneNumberFromString, CountryCode } from "libphonenumber-js";
+import {
+  Copy, Check, Download, ShieldCheck, ShieldAlert, AlertTriangle,
+  Lock, Eye, Upload, Loader2, Landmark, PhoneCall
+} from "lucide-react";
+
+const NIGERIAN_BANKS = [
+  { name: "Access Bank", code: "044" },
+  { name: "First Bank of Nigeria", code: "011" },
+  { name: "GTBank (Guaranty Trust)", code: "058" },
+  { name: "UBA (United Bank for Africa)", code: "033" },
+  { name: "Zenith Bank", code: "057" },
+  { name: "OPay (Paycom)", code: "999992" },
+  { name: "PalmPay", code: "999991" },
+  { name: "Kuda Microfinance Bank", code: "50211" },
+  { name: "Moniepoint MFB", code: "50515" },
+  { name: "Fidelity Bank", code: "070" },
+  { name: "FCMB", code: "214" },
+  { name: "Stanbic IBTC Bank", code: "221" },
+  { name: "Sterling Bank", code: "232" },
+  { name: "Union Bank", code: "032" },
+  { name: "Wema Bank", code: "035" },
+  { name: "Polaris Bank", code: "076" },
+  { name: "Ecobank Nigeria", code: "050" },
+  { name: "Providus Bank", code: "101" },
+];
+
+export default function SafetyTools({ slug }: { slug: string }) {
+  switch (slug) {
+    case "secret-note":
+      return <SecretNoteTool />;
+    case "link-checker":
+      return <LinkCheckerTool />;
+    case "fake-receipt-checker":
+      return <FakeReceiptCheckerTool />;
+    case "phone-checker":
+      return <PhoneCheckerTool />;
+    case "bank-account-checker":
+      return <BankCheckerTool />;
+    case "screenshot-to-text":
+      return <ScreenshotOcrTool />;
+    default:
+      return null;
+  }
+}
+
+/* ==================== 1. SECRET NOTE ==================== */
+function toBase64(buf: ArrayBuffer | Uint8Array) {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  let bin = "";
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64(str: string) {
+  const pad = str.replace(/-/g, "+").replace(/_/g, "/") + "==".slice(0, (4 - (str.length % 4)) % 4);
+  const bin = atob(pad);
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+async function deriveAesKey(secretBytes: Uint8Array, password: string, salt: Uint8Array) {
+  const combined = new Uint8Array([...secretBytes, ...new TextEncoder().encode(password)]);
+  const baseKey = await crypto.subtle.importKey("raw", combined, "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+function SecretNoteTool() {
+  const [viewId, setViewId] = useState<string | null>(null);
+  const [urlKey, setUrlKey] = useState<string>("");
+  const [message, setMessage] = useState("");
+  const [password, setPassword] = useState("");
+  const [expiryHours, setExpiryHours] = useState("24");
+  const [generatedUrl, setGeneratedUrl] = useState("");
+  const [readPassword, setReadPassword] = useState("");
+  const [needsPassword, setNeedsPassword] = useState(false);
+  const [decryptedText, setDecryptedText] = useState("");
+  const [status, setStatus] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("id");
+    const hashKey = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("key") || "";
+    if (id) {
+      setViewId(id);
+      setUrlKey(hashKey);
+    }
+  }, []);
+
+  const createNote = async () => {
+    if (!message.trim()) return setStatus("Type a secret message first.");
+    if (!isFirebaseConfigured || !db) {
+      return setStatus("Firebase is not connected yet. Add NEXT_PUBLIC_FIREBASE_* keys in Render to store encrypted notes.");
+    }
+    const { allowed } = consumeUsage();
+    if (!allowed) return;
+
+    setLoading(true);
+    setStatus("");
+    try {
+      const secretBytes = crypto.getRandomValues(new Uint8Array(24));
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const aesKey = await deriveAesKey(secretBytes, password, salt);
+      const encrypted = await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv },
+        aesKey,
+        new TextEncoder().encode(message)
+      );
+
+      const noteId = toBase64(crypto.getRandomValues(new Uint8Array(9)));
+      const expiresAt = Date.now() + Number(expiryHours) * 3600 * 1000;
+
+      await setDoc(doc(db, "secret_notes", noteId), {
+        ciphertext: toBase64(encrypted),
+        iv: toBase64(iv),
+        salt: toBase64(salt),
+        hasPassword: Boolean(password),
+        expiresAt,
+        createdAt: Date.now(),
+      });
+
+      const link = `${window.location.origin}/tools/secret-note?id=${noteId}#key=${toBase64(secretBytes)}`;
+      setGeneratedUrl(link);
+      setMessage("");
+      setPassword("");
+    } catch (e) {
+      setStatus("Failed to save note. Check your Firestore rules or internet connection.");
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const revealNote = async () => {
+    if (!viewId || !db) return;
+    setLoading(true);
+    setStatus("");
+    try {
+      const ref = doc(db, "secret_notes", viewId);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        setStatus("This note does not exist or has already self-destructed after 1 view.");
+        return;
+      }
+      const data = snap.data();
+      if (Date.now() > Number(data.expiresAt)) {
+        await deleteDoc(ref);
+        setStatus("This secret note has expired and was permanently deleted.");
+        return;
+      }
+      if (data.hasPassword && !readPassword) {
+        setNeedsPassword(true);
+        setStatus("This note is password protected. Enter the password below before revealing.");
+        return;
+      }
+
+      const secretBytes = fromBase64(urlKey);
+      const aesKey = await deriveAesKey(secretBytes, readPassword, fromBase64(data.salt));
+      const plainBuf = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: fromBase64(data.iv) },
+        aesKey,
+        fromBase64(data.ciphertext)
+      );
+
+      // Self-destruct immediately after successful decryption
+      await deleteDoc(ref);
+      setDecryptedText(new TextDecoder().decode(plainBuf));
+    } catch {
+      setStatus("Wrong password or corrupted decryption link.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (viewId) {
+    return (
+      <div className="space-y-4">
+        {!decryptedText ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-center">
+            <Lock className="mx-auto h-8 w-8 text-amber-600" />
+            <h2 className="mt-2 text-lg font-bold text-slate-900">Read & Destroy Secret Note</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Once you click reveal, this note will be decrypted on your phone and <strong>deleted forever</strong>.
+            </p>
+            {needsPassword && (
+              <input
+                type="password"
+                value={readPassword}
+                onChange={(e) => setReadPassword(e.target.value)}
+                placeholder="Enter note password..."
+                className="mt-4 w-full max-w-xs rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm outline-none focus:border-emerald-500"
+              />
+            )}
+            <div className="mt-4">
+              <button
+                onClick={revealNote}
+                disabled={loading}
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}
+                Reveal Secret Note
+              </button>
+            </div>
+            {status && <p className="mt-3 text-sm font-medium text-red-600">{status}</p>}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-800">
+              Decrypted! This note has been permanently deleted from the server. Save it now if needed.
+            </div>
+            <textarea
+              readOnly
+              rows={6}
+              value={decryptedText}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-900"
+            />
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(decryptedText);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white"
+            >
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {copied ? "Copied!" : "Copy Message"}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <textarea
+        rows={5}
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        placeholder="Type your password, bank PIN, private confession, or confidential message here..."
+        className="w-full rounded-xl border border-slate-300 p-3.5 text-sm outline-none focus:border-emerald-500"
+      />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label className="text-xs font-bold text-slate-700">Optional Password</label>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Leave blank for link-only access"
+            className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
+          />
+        </div>
+        <div>
+          <label className="text-xs font-bold text-slate-700">Auto-Expire After</label>
+          <select
+            value={expiryHours}
+            onChange={(e) => setExpiryHours(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
+          >
+            <option value="1">1 Hour</option>
+            <option value="24">24 Hours</option>
+            <option value="72">3 Days</option>
+            <option value="168">7 Days</option>
+          </select>
+        </div>
+      </div>
+
+      <button
+        onClick={createNote}
+        disabled={loading}
+        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50 sm:w-auto"
+      >
+        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+        Create Encrypted 1-View Link
+      </button>
+
+      {status && <p className="text-sm font-medium text-red-600">{status}</p>}
+
+      {generatedUrl && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
+          <p className="text-xs font-bold text-emerald-800">Secret Link Ready (Deletes after 1 view):</p>
+          <input
+            readOnly
+            value={generatedUrl}
+            className="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-800"
+          />
+          <button
+            onClick={() => {
+              navigator.clipboard.writeText(generatedUrl);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
+          >
+            {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? "Link Copied!" : "Copy Secret Link"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ==================== 2. LINK CHECKER ==================== */
+function LinkCheckerTool() {
+  const [url, setUrl] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<{
+    verdict: string;
+    riskScore: number;
+    host: string;
+    finalUrl: string;
+    flags: string[];
+  } | null>(null);
+  const [error, setError] = useState("");
+
+  const checkLink = async () => {
+    if (!url.trim()) return setError("Paste a website link first.");
+    const { allowed } = consumeUsage();
+    if (!allowed) return;
+    setLoading(true);
+    setError("");
+    setResult(null);
+
+    try {
+      if (!navigator.onLine) {
+        // Offline client fallback
+        const testUrl = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+        const parsed = new URL(testUrl);
+        const suspicious = /free|promo|bonus|verify|claim|bit\.ly|\.xyz|\.tk/i.test(testUrl);
+        setResult({
+          verdict: suspicious ? "Suspicious (Offline Check)" : "No Offline Red Flags",
+          riskScore: suspicious ? 45 : 5,
+          host: parsed.hostname,
+          finalUrl: parsed.href,
+          flags: ["Checked offline using pattern analysis. Reconnect for live redirect & Safe Browsing checks."],
+        });
+        return;
+      }
+
+      const res = await fetch("/api/safety/check-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+      const data = await res.json();
+      if (!res.ok) setError(data.error || "Check failed.");
+      else setResult(data);
+    } catch {
+      setError("Could not analyze this link. Check the format and try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <input
+          type="url"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="Paste suspicious link (e.g. https://mtn-free-data.xyz)..."
+          className="flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-emerald-500"
+        />
+        <button
+          onClick={checkLink}
+          disabled={loading}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+        >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+          Check Link
+        </button>
+      </div>
+      {error && <p className="text-sm font-medium text-red-600">{error}</p>}
+
+      {result && (
+        <div
+          className={`rounded-2xl border p-5 space-y-3 ${
+            result.riskScore >= 50
+              ? "border-red-200 bg-red-50"
+              : result.riskScore >= 20
+              ? "border-amber-200 bg-amber-50"
+              : "border-emerald-200 bg-emerald-50"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 font-extrabold text-slate-900">
+              {result.riskScore >= 50 ? (
+                <ShieldAlert className="h-6 w-6 text-red-600" />
+              ) : result.riskScore >= 20 ? (
+                <AlertTriangle className="h-6 w-6 text-amber-600" />
+              ) : (
+                <ShieldCheck className="h-6 w-6 text-emerald-600" />
+              )}
+              {result.verdict}
+            </div>
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-800 shadow-sm">
+              Risk: {result.riskScore}/100
+            </span>
+          </div>
+          <p className="text-xs text-slate-700">
+            <strong>Domain:</strong> {result.host}
+          </p>
+          <ul className="list-disc space-y-1 pl-5 text-xs text-slate-700">
+            {result.flags.map((f, idx) => (
+              <li key={idx}>{f}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ==================== 3. FAKE RECEIPT / SCREENSHOT CHECKER ==================== */
+function FakeReceiptCheckerTool() {
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [analyzing, setAnalyzing] = useState(false);
+  const [report, setReport] = useState<{
+    softwareFlags: string[];
+    anomalyScore: number;
+    dimensions: string;
+    verdict: string;
+  } | null>(null);
+  const elaCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const inspectImage = async (file: File) => {
+    const { allowed } = consumeUsage();
+    if (!allowed) return;
+    setAnalyzing(true);
+    setReport(null);
+    const objUrl = URL.createObjectURL(file);
+    setPreviewUrl(objUrl);
+
+    try {
+      // 1. Scan raw bytes for editing software signatures
+      const buf = await file.slice(0, 65536).arrayBuffer();
+      const ascii = new TextDecoder("latin1").decode(new Uint8Array(buf));
+      const editors = ["Photoshop", "GIMP", "Canva", "PicsArt", "PixelLab", "Snapseed", "InShot", "Corel", "Lightroom", "Illustrator"];
+      const softwareFlags = editors.filter((ed) => ascii.toLowerCase().includes(ed.toLowerCase()));
+
+      // 2. Load image into Canvas for Error Level Analysis (ELA)
+      const img = new Image();
+      img.src = objUrl;
+      await new Promise((res, rej) => {
+        img.onload = res;
+        img.onerror = rej;
+      });
+
+      const w = Math.min(img.width, 800);
+      const h = Math.round((img.height / img.width) * w);
+
+      const origCanvas = document.createElement("canvas");
+      origCanvas.width = w;
+      origCanvas.height = h;
+      const origCtx = origCanvas.getContext("2d")!;
+      origCtx.drawImage(img, 0, 0, w, h);
+
+      // Re-compress at JPEG 90%
+      const recompressedDataUrl = origCanvas.toDataURL("image/jpeg", 0.9);
+      const recompImg = new Image();
+      recompImg.src = recompressedDataUrl;
+      await new Promise((res) => (recompImg.onload = res));
+
+      const recompCanvas = document.createElement("canvas");
+      recompCanvas.width = w;
+      recompCanvas.height = h;
+      const recompCtx = recompCanvas.getContext("2d")!;
+      recompCtx.drawImage(recompImg, 0, 0, w, h);
+
+      const d1 = origCtx.getImageData(0, 0, w, h).data;
+      const d2 = recompCtx.getImageData(0, 0, w, h).data;
+
+      const elaCanvas = elaCanvasRef.current;
+      let highDiffPixels = 0;
+      if (elaCanvas) {
+        elaCanvas.width = w;
+        elaCanvas.height = h;
+        const elaCtx = elaCanvas.getContext("2d")!;
+        const out = elaCtx.createImageData(w, h);
+        for (let i = 0; i < d1.length; i += 4) {
+          const dr = Math.abs(d1[i] - d2[i]);
+          const dg = Math.abs(d1[i + 1] - d2[i + 1]);
+          const db = Math.abs(d1[i + 2] - d2[i + 2]);
+          const avgDiff = (dr + dg + db) / 3;
+          if (avgDiff > 18) highDiffPixels++;
+          out.data[i] = Math.min(255, dr * 15);
+          out.data[i + 1] = Math.min(255, dg * 15);
+          out.data[i + 2] = Math.min(255, db * 15);
+          out.data[i + 3] = 255;
+        }
+        elaCtx.putImageData(out, 0, 0);
+      }
+
+      const ratio = (highDiffPixels / (w * h)) * 100;
+      let anomalyScore = Math.min(100, Math.round(ratio * 4 + softwareFlags.length * 40));
+      const verdict =
+        softwareFlags.length > 0 || anomalyScore >= 45
+          ? "Warning: Editing Traces Detected"
+          : anomalyScore >= 20
+          ? "Moderate Compression Anomalies — Inspect Heatmap"
+          : "Consistent Structure (Still Verify With Your Bank App!)";
+
+      setReport({
+        softwareFlags,
+        anomalyScore,
+        dimensions: `${img.width} × ${img.height}px`,
+        verdict,

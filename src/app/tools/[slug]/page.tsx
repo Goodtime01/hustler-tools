@@ -7,6 +7,9 @@ import ImageTools from "@/components/tools/ImageTools";
 import DocumentTools from "@/components/tools/DocumentTools";
 import TextAiTools from "@/components/tools/TextAiTools";
 import LanguageTools from "@/components/tools/LanguageTools";
+import MoneyTools from "@/components/tools/MoneyTools";
+import WhatsappTools from "@/components/tools/WhatsappTools";
+import EverydayTools from "@/components/tools/EverydayTools";
 
 export async function generateStaticParams() {
   return TOOLS.map((t) => ({ slug: t.slug }));
@@ -44,9 +47,12 @@ export default async function ToolPage({
       {tool.categoryId === "document" && <DocumentTools slug={tool.slug} />}
       {tool.categoryId === "text-ai" && <TextAiTools slug={tool.slug} />}
       {tool.categoryId === "language" && <LanguageTools slug={tool.slug} />}
-      {!["safety", "image", "document", "text-ai", "language"].includes(tool.categoryId) && (
+      {tool.categoryId === "money" && <MoneyTools slug={tool.slug} />}
+      {tool.categoryId === "whatsapp" && <WhatsappTools slug={tool.slug} />}
+      {tool.categoryId === "everyday" && <EverydayTools slug={tool.slug} />}
+      {tool.categoryId === "business" && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-900">
-          Coming right up in Phase 5!
+          Business Tools (Invoices, Receipts, CV Maker, Logo Maker, Daily Sales) are coming in the very next step!
         </div>
       )}
     </ToolShell>

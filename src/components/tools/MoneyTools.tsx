@@ -1,192 +1,298 @@
 "use client";
-import { useState } from "react";
-import { consumeUsage } from "@/lib/appState";
-import { Copy, Check, Download, ExternalLink, Upload, Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { consumeUsage, loadOfflineWork, saveOfflineWork } from "@/lib/appState";
+import { ArrowLeftRight, Calculator, Plus, Trash2, CheckCircle2, RefreshCw } from "lucide-react";
 
-export default function WhatsappTools({ slug }: { slug: string }) {
+export default function MoneyTools({ slug }: { slug: string }) {
   switch (slug) {
-    case "whatsapp-link-generator":
-      return <WaLinkTool />;
-    case "whatsapp-chat-to-pdf":
-      return <WaChatToPdfTool />;
-    case "whatsapp-status-downloader":
-      return <WaStatusSaverTool />;
+    case "loan-calculator":
+      return <LoanCalculatorTool />;
+    case "savings-calculator":
+      return <SavingsTrackerTool />;
+    case "currency-converter":
+      return <CurrencyConverterTool />;
     default:
       return null;
   }
 }
 
-/* 1. WHATSAPP LINK GENERATOR */
-function WaLinkTool() {
-  const [phone, setPhone] = useState("");
-  const [message, setMessage] = useState("Hello! I saw your product and want to order.");
-  const [qrUrl, setQrUrl] = useState("");
-  const [copied, setCopied] = useState(false);
+/* 1. LOAN PAYBACK CALCULATOR */
+function LoanCalculatorTool() {
+  const [amount, setAmount] = useState(100000);
+  const [rate, setRate] = useState(5);
+  const [ratePeriod, setRatePeriod] = useState<"monthly" | "yearly">("monthly");
+  const [months, setMonths] = useState(6);
+  const [method, setMethod] = useState<"reducing" | "flat">("flat");
 
-  const cleanPhone = phone.replace(/\D/g, "").replace(/^0/, "234");
-  const waLink = cleanPhone
-    ? `https://wa.me/${cleanPhone}${message.trim() ? `?text=${encodeURIComponent(message.trim())}` : ""}`
-    : "";
+  const monthlyRate = (ratePeriod === "yearly" ? rate / 12 : rate) / 100;
+  let monthlyPayment = 0;
+  let totalPayback = 0;
+  let totalInterest = 0;
 
-  const makeQr = async () => {
-    if (!waLink) return;
-    consumeUsage();
-    const QRCode = await import("qrcode");
-    setQrUrl(await QRCode.toDataURL(waLink, { width: 320, margin: 2 }));
-  };
+  if (amount > 0 && months > 0) {
+    if (method === "flat") {
+      totalInterest = amount * monthlyRate * months;
+      totalPayback = amount + totalInterest;
+      monthlyPayment = totalPayback / months;
+    } else if (monthlyRate === 0) {
+      totalPayback = amount;
+      monthlyPayment = amount / months;
+    } else {
+      monthlyPayment =
+        (amount * monthlyRate * Math.pow(1 + monthlyRate, months)) /
+        (Math.pow(1 + monthlyRate, months) - 1);
+      totalPayback = monthlyPayment * months;
+      totalInterest = totalPayback - amount;
+    }
+  }
 
   return (
     <div className="space-y-4">
-      <input
-        type="tel"
-        value={phone}
-        onChange={(e) => setPhone(e.target.value)}
-        placeholder="WhatsApp number with country code (e.g. 2348031234567 or 08031234567)"
-        className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-emerald-500"
-      />
-      <textarea
-        rows={3}
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        placeholder="Pre-filled message customers will send you..."
-        className="w-full rounded-xl border border-slate-300 p-3.5 text-sm outline-none focus:border-emerald-500"
-      />
-      {waLink && (
-        <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-          <input readOnly value={waLink} className="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-800" />
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => { navigator.clipboard.writeText(waLink); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
-            >
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "Copied!" : "Copy Link"}
-            </button>
-            <a href={waLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800">
-              <ExternalLink className="h-3.5 w-3.5" /> Test Link
-            </a>
-            <button onClick={makeQr} className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white">
-              Generate QR Code
-            </button>
-          </div>
-          {qrUrl && (
-            <div className="pt-2">
-              <img src={qrUrl} alt="WhatsApp QR" className="h-40 w-40 rounded-xl border bg-white p-2" />
-              <a href={qrUrl} download="whatsapp-qr.png" className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline">
-                <Download className="h-3.5 w-3.5" /> Download QR Image
-              </a>
-            </div>
-          )}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label className="text-xs font-bold text-slate-700">Amount Borrowed</label>
+          <input type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
         </div>
-      )}
+        <div>
+          <label className="text-xs font-bold text-slate-700">Duration (Months)</label>
+          <input type="number" min={1} value={months} onChange={(e) => setMonths(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+        </div>
+        <div>
+          <label className="text-xs font-bold text-slate-700">Interest Rate (%)</label>
+          <div className="mt-1 flex gap-2">
+            <input type="number" step="0.1" value={rate} onChange={(e) => setRate(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+            <select value={ratePeriod} onChange={(e) => setRatePeriod(e.target.value as "monthly" | "yearly")} className="rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold">
+              <option value="monthly">/ Month</option>
+              <option value="yearly">/ Year</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label className="text-xs font-bold text-slate-700">Interest Type</label>
+          <select value={method} onChange={(e) => setMethod(e.target.value as "reducing" | "flat")} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold">
+            <option value="flat">Flat Interest (Common in microfinance)</option>
+            <option value="reducing">Reducing Balance (Standard bank loan)</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:grid-cols-3">
+        <div>
+          <div className="text-xs font-semibold text-emerald-800">Monthly Payback</div>
+          <div className="text-xl font-extrabold text-slate-900">{monthlyPayment.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+        </div>
+        <div>
+          <div className="text-xs font-semibold text-emerald-800">Total Interest</div>
+          <div className="text-xl font-extrabold text-amber-700">{totalInterest.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+        </div>
+        <div>
+          <div className="text-xs font-semibold text-emerald-800">Total You Pay Back</div>
+          <div className="text-xl font-extrabold text-emerald-700">{totalPayback.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+        </div>
+      </div>
     </div>
   );
 }
 
-/* 2. WHATSAPP CHAT TO PDF EVIDENCE */
-function WaChatToPdfTool() {
-  const [chatText, setChatText] = useState("");
-  const [title, setTitle] = useState("WhatsApp Chat Export");
-  const [busy, setBusy] = useState(false);
+/* 2. GROUP SAVINGS / CONTRIBUTION TRACKER (Ajo / Esusu / Chama) */
+interface MemberRow {
+  id: string;
+  name: string;
+  paidThisRound: boolean;
+  collected: boolean;
+}
 
-  const loadTxt = async (file: File) => {
-    setChatText(await file.text());
-    setTitle(file.name.replace(/\.txt$/i, ""));
+function SavingsTrackerTool() {
+  const [groupName, setGroupName] = useState("Office Ajo / Contribution");
+  const [contribution, setContribution] = useState(10000);
+  const [newName, setNewName] = useState("");
+  const [members, setMembers] = useState<MemberRow[]>([
+    { id: "1", name: "Member 1 (You)", paidThisRound: true, collected: false },
+    { id: "2", name: "Member 2", paidThisRound: false, collected: false },
+  ]);
+
+  useEffect(() => {
+    const saved = loadOfflineWork<{ groupName: string; contribution: number; members: MemberRow[] }>("savings");
+    if (saved) {
+      setGroupName(saved.groupName);
+      setContribution(saved.contribution);
+      setMembers(saved.members);
+    }
+  }, []);
+
+  const persist = (g: string, c: number, m: MemberRow[]) => {
+    saveOfflineWork("savings", { groupName: g, contribution: c, members: m });
   };
 
-  const exportPdf = async () => {
-    if (!chatText.trim()) return;
-    const { allowed } = consumeUsage();
-    if (!allowed) return;
-    setBusy(true);
-    try {
-      const { jsPDF } = await import("jspdf");
-      const doc = new jsPDF({ unit: "pt", format: "a4" });
-      doc.setFillColor(5, 150, 105);
-      doc.rect(0, 0, 595, 55, "F");
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(14);
-      doc.text(title, 36, 33);
+  const addMember = () => {
+    if (!newName.trim()) return;
+    const next = [...members, { id: String(Date.now()), name: newName.trim(), paidThisRound: false, collected: false }];
+    setMembers(next);
+    setNewName("");
+    persist(groupName, contribution, next);
+  };
 
-      doc.setTextColor(15, 23, 42);
-      doc.setFontSize(9.5);
-      let y = 80;
-      const rawLines = chatText.split(/\r?\n/).slice(0, 1500);
-      for (const raw of rawLines) {
-        const wrapped = doc.splitTextToSize(raw || " ", 520);
-        for (const wLine of wrapped) {
-          if (y > 795) {
-            doc.addPage();
-            y = 45;
-          }
-          doc.text(wLine, 36, y);
-          y += 13;
-        }
+  const toggle = (id: string, field: "paidThisRound" | "collected") => {
+    const next = members.map((m) => (m.id === id ? { ...m, [field]: !m[field] } : m));
+    setMembers(next);
+    persist(groupName, contribution, next);
+  };
+
+  const remove = (id: string) => {
+    const next = members.filter((m) => m.id !== id);
+    setMembers(next);
+    persist(groupName, contribution, next);
+  };
+
+  const paidCount = members.filter((m) => m.paidThisRound).length;
+  const totalPool = members.length * contribution;
+  const collectedSoFar = paidCount * contribution;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <input
+          value={groupName}
+          onChange={(e) => { setGroupName(e.target.value); persist(e.target.value, contribution, members); }}
+          placeholder="Group Name"
+          className="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold"
+        />
+        <input
+          type="number"
+          value={contribution}
+          onChange={(e) => { const v = Number(e.target.value); setContribution(v); persist(groupName, v, members); }}
+          placeholder="Amount per person"
+          className="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
+        <div>
+          <div className="text-xs text-emerald-800">Paid This Round</div>
+          <div className="text-lg font-extrabold text-slate-900">{collectedSoFar.toLocaleString()} / {totalPool.toLocaleString()}</div>
+        </div>
+        <div>
+          <div className="text-xs text-emerald-800">Members Paid</div>
+          <div className="text-lg font-extrabold text-emerald-700">{paidCount} of {members.length}</div>
+        </div>
+      </div>
+
+      <div className="flex gap-2">
+        <input
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          placeholder="Add member name..."
+          className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+        />
+        <button onClick={addMember} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white">
+          <Plus className="h-4 w-4" /> Add
+        </button>
+      </div>
+
+      <div className="space-y-2">
+        {members.map((m, idx) => (
+          <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3">
+            <span className="text-sm font-bold text-slate-800">{idx + 1}. {m.name}</span>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => toggle(m.id, "paidThisRound")}
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-bold ${m.paidThisRound ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"}`}
+              >
+                {m.paidThisRound ? "✓ Paid" : "Mark Paid"}
+              </button>
+              <button
+                onClick={() => toggle(m.id, "collected")}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold ${m.collected ? "bg-amber-500 text-white" : "bg-slate-100 text-slate-600"}`}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" /> {m.collected ? "Collected" : "Not Collected"}
+              </button>
+              <button onClick={() => remove(m.id)} className="p-1 text-red-500 hover:bg-red-50 rounded">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-slate-500">Auto-saved locally on your phone (works offline).</p>
+    </div>
+  );
+}
+
+/* 3. CURRENCY CONVERTER WITH LIVE RATES + OFFLINE CACHE */
+const FALLBACK_RATES: Record<string, number> = {
+  USD: 1, NGN: 1550, GBP: 0.79, EUR: 0.92, GHS: 15.2, KES: 129, ZAR: 18.1, CAD: 1.4, INR: 85, AED: 3.67,
+};
+
+function CurrencyConverterTool() {
+  const [amount, setAmount] = useState(100);
+  const [from, setFrom] = useState("USD");
+  const [to, setTo] = useState("NGN");
+  const [rates, setRates] = useState<Record<string, number>>(FALLBACK_RATES);
+  const [sourceNote, setSourceNote] = useState("Loading live rates...");
+
+  const fetchRates = async () => {
+    try {
+      const res = await fetch("https://open.er-api.com/v6/latest/USD");
+      const data = await res.json();
+      if (data?.rates) {
+        setRates(data.rates);
+        localStorage.setItem("ht_fx_rates", JSON.stringify({ rates: data.rates, time: new Date().toLocaleString() }));
+        setSourceNote(`Live rates updated: ${new Date().toLocaleTimeString()}`);
       }
-      doc.save(`${title.toLowerCase().replace(/\s+/g, "-")}.pdf`);
-    } finally {
-      setBusy(false);
+    } catch {
+      const cached = localStorage.getItem("ht_fx_rates");
+      if (cached) {
+        const p = JSON.parse(cached);
+        setRates(p.rates);
+        setSourceNote(`Offline cached rates (${p.time})`);
+      } else {
+        setSourceNote("Using offline fallback rates");
+      }
     }
   };
 
-  return (
-    <div className="space-y-4">
-      <div className="rounded-xl bg-emerald-50 p-3 text-xs text-emerald-900">
-        <strong>How to export from WhatsApp:</strong> Open chat → ⋮ More → Export Chat → Without Media → upload the <code>.txt</code> file here (or paste below).
-      </div>
-      <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-300 bg-white p-5 text-center">
-        <Upload className="h-7 w-7 text-emerald-600" />
-        <span className="mt-1.5 text-sm font-bold text-slate-800">Upload WhatsApp .txt Chat Export</span>
-        <input type="file" accept=".txt,text/plain" className="hidden" onChange={(e) => e.target.files?.[0] && loadTxt(e.target.files[0])} />
-      </label>
-      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="PDF Title" className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold" />
-      <textarea rows={6} value={chatText} onChange={(e) => setChatText(e.target.value)} placeholder="Or paste exported WhatsApp messages here..." className="w-full rounded-xl border border-slate-300 p-3 text-xs" />
-      <button onClick={exportPdf} disabled={!chatText.trim() || busy} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white disabled:opacity-50">
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export Evidence PDF
-      </button>
-    </div>
-  );
-}
+  useEffect(() => { fetchRates(); }, []);
 
-/* 3. WHATSAPP STATUS SAVER & MEDIA PREP */
-function WaStatusSaverTool() {
-  const [mediaUrl, setMediaUrl] = useState("");
-  const [isVideo, setIsVideo] = useState(false);
-  const [fileName, setFileName] = useState("status-media");
-
-  const handleFile = (file: File) => {
-    consumeUsage();
-    setIsVideo(file.type.startsWith("video/"));
-    setFileName(file.name || "whatsapp-status");
-    setMediaUrl(URL.createObjectURL(file));
-  };
+  const converted = ((amount || 0) / (rates[from] || 1)) * (rates[to] || 1);
+  const codes = ["USD", "NGN", "GBP", "EUR", "GHS", "KES", "ZAR", "CAD", "INR", "AED"];
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 space-y-1.5">
-        <p className="font-bold">How to save a WhatsApp Status from your phone browser:</p>
-        <p>1. View the status inside WhatsApp first.</p>
-        <p>2. Tap <strong>Pick Status File</strong> below → open your phone Files → enable <strong>Show hidden files</strong> → navigate to <code>Android / media / com.whatsapp / WhatsApp / Media / .Statuses</code>.</p>
-        <p>3. Select the photo or video to preview and save a permanent copy to your Downloads/Gallery.</p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <input
+          type="number"
+          value={amount}
+          onChange={(e) => setAmount(Number(e.target.value))}
+          className="rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold"
+        />
+        <select value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold">
+          {codes.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <select value={to} onChange={(e) => setTo(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold">
+          {codes.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
       </div>
 
-      <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/50 p-6 text-center">
-        <Upload className="h-8 w-8 text-emerald-600" />
-        <span className="mt-2 text-sm font-bold text-slate-800">Pick Status Photo or Video</span>
-        <input type="file" accept="image/*,video/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])} />
-      </label>
-
-      {mediaUrl && (
-        <div className="space-y-3 rounded-2xl border border-emerald-200 bg-white p-4">
-          {isVideo ? (
-            <video src={mediaUrl} controls className="max-h-80 w-full rounded-xl bg-black" />
-          ) : (
-            <img src={mediaUrl} alt="Status preview" className="max-h-80 rounded-xl border object-contain" />
-          )}
-          <a href={mediaUrl} download={fileName} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white">
-            <Download className="h-4 w-4" /> Save Copy to Device
-          </a>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+        <div>
+          <div className="text-xs font-semibold text-emerald-800">{amount.toLocaleString()} {from} =</div>
+          <div className="text-3xl font-extrabold text-slate-900">
+            {converted.toLocaleString(undefined, { maximumFractionDigits: 2 })} {to}
+          </div>
+          <div className="mt-1 text-xs text-slate-500">{sourceNote}</div>
         </div>
-      )}
+        <div className="flex gap-2">
+          <button
+            onClick={() => { consumeUsage(); setFrom(to); setTo(from); }}
+            className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-bold text-emerald-700"
+          >
+            <ArrowLeftRight className="h-4 w-4" /> Swap
+          </button>
+          <button onClick={fetchRates} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white">
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

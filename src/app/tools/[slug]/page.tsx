@@ -10,6 +10,7 @@ import LanguageTools from "@/components/tools/LanguageTools";
 import MoneyTools from "@/components/tools/MoneyTools";
 import WhatsappTools from "@/components/tools/WhatsappTools";
 import EverydayTools from "@/components/tools/EverydayTools";
+import BusinessTools from "@/components/tools/BusinessTools";
 
 export async function generateStaticParams() {
   return TOOLS.map((t) => ({ slug: t.slug }));
@@ -50,11 +51,7 @@ export default async function ToolPage({
       {tool.categoryId === "money" && <MoneyTools slug={tool.slug} />}
       {tool.categoryId === "whatsapp" && <WhatsappTools slug={tool.slug} />}
       {tool.categoryId === "everyday" && <EverydayTools slug={tool.slug} />}
-      {tool.categoryId === "business" && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-900">
-          Business Tools (Invoices, Receipts, CV Maker, Logo Maker, Daily Sales) are coming in the very next step!
-        </div>
-      )}
+      {tool.categoryId === "business" && <BusinessTools slug={tool.slug} />}
     </ToolShell>
   );
 }

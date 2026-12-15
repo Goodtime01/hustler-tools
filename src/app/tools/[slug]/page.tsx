@@ -5,6 +5,8 @@ import ToolShell from "@/components/ToolShell";
 import SafetyTools from "@/components/tools/SafetyTools";
 import ImageTools from "@/components/tools/ImageTools";
 import DocumentTools from "@/components/tools/DocumentTools";
+import TextAiTools from "@/components/tools/TextAiTools";
+import LanguageTools from "@/components/tools/LanguageTools";
 
 export async function generateStaticParams() {
   return TOOLS.map((t) => ({ slug: t.slug }));
@@ -40,9 +42,11 @@ export default async function ToolPage({
       {tool.categoryId === "safety" && <SafetyTools slug={tool.slug} />}
       {tool.categoryId === "image" && <ImageTools slug={tool.slug} />}
       {tool.categoryId === "document" && <DocumentTools slug={tool.slug} />}
-      {!["safety", "image", "document"].includes(tool.categoryId) && (
+      {tool.categoryId === "text-ai" && <TextAiTools slug={tool.slug} />}
+      {tool.categoryId === "language" && <LanguageTools slug={tool.slug} />}
+      {!["safety", "image", "document", "text-ai", "language"].includes(tool.categoryId) && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-900">
-          Coming right up in the next phase!
+          Coming right up in Phase 5!
         </div>
       )}
     </ToolShell>

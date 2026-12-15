@@ -3,32 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { doc, setDoc, getDoc, deleteDoc } from "firebase/firestore";
 import { db, isFirebaseConfigured } from "@/lib/firebase";
 import { consumeUsage } from "@/lib/appState";
-import { parsePhoneNumberFromString, CountryCode } from "libphonenumber-js";
 import {
   Copy, Check, Download, ShieldCheck, ShieldAlert, AlertTriangle,
-  Lock, Eye, Upload, Loader2, Landmark, PhoneCall
+  Lock, Eye, Upload, Loader2
 } from "lucide-react";
-
-const NIGERIAN_BANKS = [
-  { name: "Access Bank", code: "044" },
-  { name: "First Bank of Nigeria", code: "011" },
-  { name: "GTBank (Guaranty Trust)", code: "058" },
-  { name: "UBA (United Bank for Africa)", code: "033" },
-  { name: "Zenith Bank", code: "057" },
-  { name: "OPay (Paycom)", code: "999992" },
-  { name: "PalmPay", code: "999991" },
-  { name: "Kuda Microfinance Bank", code: "50211" },
-  { name: "Moniepoint MFB", code: "50515" },
-  { name: "Fidelity Bank", code: "070" },
-  { name: "FCMB", code: "214" },
-  { name: "Stanbic IBTC Bank", code: "221" },
-  { name: "Sterling Bank", code: "232" },
-  { name: "Union Bank", code: "032" },
-  { name: "Wema Bank", code: "035" },
-  { name: "Polaris Bank", code: "076" },
-  { name: "Ecobank Nigeria", code: "050" },
-  { name: "Providus Bank", code: "101" },
-];
+import { PhoneCheckerTool, BankCheckerTool, ScreenshotOcrTool } from "./SafetyToolsPart2";
 
 export default function SafetyTools({ slug }: { slug: string }) {
   switch (slug) {
@@ -49,7 +28,6 @@ export default function SafetyTools({ slug }: { slug: string }) {
   }
 }
 
-/* ==================== 1. SECRET NOTE ==================== */
 function toBase64(buf: ArrayBuffer | Uint8Array) {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   let bin = "";
@@ -65,9 +43,9 @@ function fromBase64(str: string) {
 
 async function deriveAesKey(secretBytes: Uint8Array, password: string, salt: Uint8Array) {
   const combined = new Uint8Array([...secretBytes, ...new TextEncoder().encode(password)]);
-  const baseKey = await crypto.subtle.importKey("raw", combined, "PBKDF2", false, ["deriveKey"]);
+  const baseKey = await crypto.subtle.importKey("raw", combined as BufferSource, "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
+    { name: "PBKDF2", salt: salt as BufferSource, iterations: 100000, hash: "SHA-256" },
     baseKey,
     { name: "AES-GCM", length: 256 },
     false,
@@ -77,7 +55,7 @@ async function deriveAesKey(secretBytes: Uint8Array, password: string, salt: Uin
 
 function SecretNoteTool() {
   const [viewId, setViewId] = useState<string | null>(null);
-  const [urlKey, setUrlKey] = useState<string>("");
+  const [urlKey, setUrlKey] = useState("");
   const [message, setMessage] = useState("");
   const [password, setPassword] = useState("");
   const [expiryHours, setExpiryHours] = useState("24");
@@ -102,7 +80,7 @@ function SecretNoteTool() {
   const createNote = async () => {
     if (!message.trim()) return setStatus("Type a secret message first.");
     if (!isFirebaseConfigured || !db) {
-      return setStatus("Firebase is not connected yet. Add NEXT_PUBLIC_FIREBASE_* keys in Render to store encrypted notes.");
+      return setStatus("Firebase is not connected yet. Check Render Environment Variables.");
     }
     const { allowed } = consumeUsage();
     if (!allowed) return;
@@ -115,7 +93,7 @@ function SecretNoteTool() {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const aesKey = await deriveAesKey(secretBytes, password, salt);
       const encrypted = await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv },
+        { name: "AES-GCM", iv: iv as BufferSource },
         aesKey,
         new TextEncoder().encode(message)
       );
@@ -136,9 +114,8 @@ function SecretNoteTool() {
       setGeneratedUrl(link);
       setMessage("");
       setPassword("");
-    } catch (e) {
+    } catch {
       setStatus("Failed to save note. Check your Firestore rules or internet connection.");
-      console.error(e);
     } finally {
       setLoading(false);
     }
@@ -170,12 +147,11 @@ function SecretNoteTool() {
       const secretBytes = fromBase64(urlKey);
       const aesKey = await deriveAesKey(secretBytes, readPassword, fromBase64(data.salt));
       const plainBuf = await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: fromBase64(data.iv) },
+        { name: "AES-GCM", iv: fromBase64(data.iv) as BufferSource },
         aesKey,
-        fromBase64(data.ciphertext)
+        fromBase64(data.ciphertext) as BufferSource
       );
 
-      // Self-destruct immediately after successful decryption
       await deleteDoc(ref);
       setDecryptedText(new TextDecoder().decode(plainBuf));
     } catch {
@@ -193,7 +169,7 @@ function SecretNoteTool() {
             <Lock className="mx-auto h-8 w-8 text-amber-600" />
             <h2 className="mt-2 text-lg font-bold text-slate-900">Read & Destroy Secret Note</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Once you click reveal, this note will be decrypted on your phone and <strong>deleted forever</strong>.
+              Once you click reveal, this note will be decrypted and <strong>deleted forever</strong>.
             </p>
             {needsPassword && (
               <input
@@ -219,7 +195,7 @@ function SecretNoteTool() {
         ) : (
           <div className="space-y-3">
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-800">
-              Decrypted! This note has been permanently deleted from the server. Save it now if needed.
+              Decrypted! This note has been permanently deleted from the server.
             </div>
             <textarea
               readOnly
@@ -250,7 +226,7 @@ function SecretNoteTool() {
         rows={5}
         value={message}
         onChange={(e) => setMessage(e.target.value)}
-        placeholder="Type your password, bank PIN, private confession, or confidential message here..."
+        placeholder="Type your password, bank PIN, or confidential message here..."
         className="w-full rounded-xl border border-slate-300 p-3.5 text-sm outline-none focus:border-emerald-500"
       />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -291,7 +267,7 @@ function SecretNoteTool() {
       {status && <p className="text-sm font-medium text-red-600">{status}</p>}
 
       {generatedUrl && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
+        <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
           <p className="text-xs font-bold text-emerald-800">Secret Link Ready (Deletes after 1 view):</p>
           <input
             readOnly
@@ -315,7 +291,6 @@ function SecretNoteTool() {
   );
 }
 
-/* ==================== 2. LINK CHECKER ==================== */
 function LinkCheckerTool() {
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -338,7 +313,6 @@ function LinkCheckerTool() {
 
     try {
       if (!navigator.onLine) {
-        // Offline client fallback
         const testUrl = /^https?:\/\//i.test(url) ? url : `https://${url}`;
         const parsed = new URL(testUrl);
         const suspicious = /free|promo|bonus|verify|claim|bit\.ly|\.xyz|\.tk/i.test(testUrl);
@@ -347,7 +321,7 @@ function LinkCheckerTool() {
           riskScore: suspicious ? 45 : 5,
           host: parsed.hostname,
           finalUrl: parsed.href,
-          flags: ["Checked offline using pattern analysis. Reconnect for live redirect & Safe Browsing checks."],
+          flags: ["Checked offline using pattern analysis. Reconnect for live redirect checks."],
         });
         return;
       }
@@ -387,10 +361,9 @@ function LinkCheckerTool() {
         </button>
       </div>
       {error && <p className="text-sm font-medium text-red-600">{error}</p>}
-
       {result && (
         <div
-          className={`rounded-2xl border p-5 space-y-3 ${
+          className={`space-y-3 rounded-2xl border p-5 ${
             result.riskScore >= 50
               ? "border-red-200 bg-red-50"
               : result.riskScore >= 20
@@ -413,13 +386,9 @@ function LinkCheckerTool() {
               Risk: {result.riskScore}/100
             </span>
           </div>
-          <p className="text-xs text-slate-700">
-            <strong>Domain:</strong> {result.host}
-          </p>
+          <p className="text-xs text-slate-700"><strong>Domain:</strong> {result.host}</p>
           <ul className="list-disc space-y-1 pl-5 text-xs text-slate-700">
-            {result.flags.map((f, idx) => (
-              <li key={idx}>{f}</li>
-            ))}
+            {result.flags.map((f, idx) => <li key={idx}>{f}</li>)}
           </ul>
         </div>
       )}
@@ -427,7 +396,6 @@ function LinkCheckerTool() {
   );
 }
 
-/* ==================== 3. FAKE RECEIPT / SCREENSHOT CHECKER ==================== */
 function FakeReceiptCheckerTool() {
   const [previewUrl, setPreviewUrl] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
@@ -448,18 +416,16 @@ function FakeReceiptCheckerTool() {
     setPreviewUrl(objUrl);
 
     try {
-      // 1. Scan raw bytes for editing software signatures
       const buf = await file.slice(0, 65536).arrayBuffer();
       const ascii = new TextDecoder("latin1").decode(new Uint8Array(buf));
-      const editors = ["Photoshop", "GIMP", "Canva", "PicsArt", "PixelLab", "Snapseed", "InShot", "Corel", "Lightroom", "Illustrator"];
+      const editors = ["Photoshop", "GIMP", "Canva", "PicsArt", "PixelLab", "Snapseed", "InShot", "Corel", "Lightroom"];
       const softwareFlags = editors.filter((ed) => ascii.toLowerCase().includes(ed.toLowerCase()));
 
-      // 2. Load image into Canvas for Error Level Analysis (ELA)
       const img = new Image();
       img.src = objUrl;
-      await new Promise((res, rej) => {
-        img.onload = res;
-        img.onerror = rej;
+      await new Promise<void>((res, rej) => {
+        img.onload = () => res();
+        img.onerror = () => rej(new Error("load failed"));
       });
 
       const w = Math.min(img.width, 800);
@@ -471,11 +437,9 @@ function FakeReceiptCheckerTool() {
       const origCtx = origCanvas.getContext("2d")!;
       origCtx.drawImage(img, 0, 0, w, h);
 
-      // Re-compress at JPEG 90%
-      const recompressedDataUrl = origCanvas.toDataURL("image/jpeg", 0.9);
       const recompImg = new Image();
-      recompImg.src = recompressedDataUrl;
-      await new Promise((res) => (recompImg.onload = res));
+      recompImg.src = origCanvas.toDataURL("image/jpeg", 0.9);
+      await new Promise<void>((res) => { recompImg.onload = () => res(); });
 
       const recompCanvas = document.createElement("canvas");
       recompCanvas.width = w;
@@ -497,8 +461,7 @@ function FakeReceiptCheckerTool() {
           const dr = Math.abs(d1[i] - d2[i]);
           const dg = Math.abs(d1[i + 1] - d2[i + 1]);
           const db = Math.abs(d1[i + 2] - d2[i + 2]);
-          const avgDiff = (dr + dg + db) / 3;
-          if (avgDiff > 18) highDiffPixels++;
+          if ((dr + dg + db) / 3 > 18) highDiffPixels++;
           out.data[i] = Math.min(255, dr * 15);
           out.data[i + 1] = Math.min(255, dg * 15);
           out.data[i + 2] = Math.min(255, db * 15);
@@ -508,16 +471,46 @@ function FakeReceiptCheckerTool() {
       }
 
       const ratio = (highDiffPixels / (w * h)) * 100;
-      let anomalyScore = Math.min(100, Math.round(ratio * 4 + softwareFlags.length * 40));
+      const anomalyScore = Math.min(100, Math.round(ratio * 4 + softwareFlags.length * 40));
       const verdict =
         softwareFlags.length > 0 || anomalyScore >= 45
           ? "Warning: Editing Traces Detected"
           : anomalyScore >= 20
-          ? "Moderate Compression Anomalies — Inspect Heatmap"
+          ? "Moderate Anomalies — Inspect Heatmap"
           : "Consistent Structure (Still Verify With Your Bank App!)";
 
-      setReport({
-        softwareFlags,
-        anomalyScore,
-        dimensions: `${img.width} × ${img.height}px`,
-        verdict,
+      setReport({ softwareFlags, anomalyScore, dimensions: `${img.width} × ${img.height}px`, verdict });
+    } catch {
+      alert("Could not process image. Upload a valid PNG or JPG screenshot.");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const downloadEla = () => {
+    if (!elaCanvasRef.current) return;
+    const a = document.createElement("a");
+    a.href = elaCanvasRef.current.toDataURL("image/png");
+    a.download = "receipt-ela-analysis.png";
+    a.click();
+  };
+
+  return (
+    <div className="space-y-4">
+      <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/50 p-6 text-center hover:bg-emerald-50">
+        <Upload className="h-8 w-8 text-emerald-600" />
+        <span className="mt-2 text-sm font-bold text-slate-800">Upload Receipt or Payment Screenshot</span>
+        <span className="mt-1 text-xs text-slate-500">Runs locally on your phone (JPG / PNG)</span>
+        <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && inspectImage(e.target.files[0])} />
+      </label>
+
+      {analyzing && (
+        <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
+          <Loader2 className="h-4 w-4 animate-spin" /> Running Error Level Analysis (ELA) & metadata scan...
+        </div>
+      )}
+
+      {report && (
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            

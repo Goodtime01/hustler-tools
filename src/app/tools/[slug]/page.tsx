@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { TOOLS } from "@/data/tools";
 import ToolShell from "@/components/ToolShell";
 import SafetyTools from "@/components/tools/SafetyTools";
+import ImageTools from "@/components/tools/ImageTools";
+import DocumentTools from "@/components/tools/DocumentTools";
 
 export async function generateStaticParams() {
   return TOOLS.map((t) => ({ slug: t.slug }));
@@ -34,16 +36,13 @@ export default async function ToolPage({
   if (!tool) notFound();
 
   return (
-    <ToolShell
-      title={tool.name}
-      description={tool.description}
-      offlineReady={tool.offlineReady}
-    >
-      {tool.categoryId === "safety" ? (
-        <SafetyTools slug={tool.slug} />
-      ) : (
+    <ToolShell title={tool.name} description={tool.description} offlineReady={tool.offlineReady}>
+      {tool.categoryId === "safety" && <SafetyTools slug={tool.slug} />}
+      {tool.categoryId === "image" && <ImageTools slug={tool.slug} />}
+      {tool.categoryId === "document" && <DocumentTools slug={tool.slug} />}
+      {!["safety", "image", "document"].includes(tool.categoryId) && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-900">
-          This tool belongs to the upcoming build phase and is ready to be connected next!
+          Coming right up in the next phase!
         </div>
       )}
     </ToolShell>

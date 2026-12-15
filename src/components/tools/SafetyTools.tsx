@@ -197,12 +197,7 @@ function SecretNoteTool() {
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-800">
               Decrypted! This note has been permanently deleted from the server.
             </div>
-            <textarea
-              readOnly
-              rows={6}
-              value={decryptedText}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-900"
-            />
+            <textarea readOnly rows={6} value={decryptedText} className="w-full rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-900" />
             <button
               onClick={() => {
                 navigator.clipboard.writeText(decryptedText);
@@ -269,11 +264,7 @@ function SecretNoteTool() {
       {generatedUrl && (
         <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
           <p className="text-xs font-bold text-emerald-800">Secret Link Ready (Deletes after 1 view):</p>
-          <input
-            readOnly
-            value={generatedUrl}
-            className="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-800"
-          />
+          <input readOnly value={generatedUrl} className="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-800" />
           <button
             onClick={() => {
               navigator.clipboard.writeText(generatedUrl);
@@ -290,7 +281,6 @@ function SecretNoteTool() {
     </div>
   );
 }
-
 function LinkCheckerTool() {
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -513,4 +503,40 @@ function FakeReceiptCheckerTool() {
       {report && (
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            
+            <h3 className="text-base font-extrabold text-slate-900">{report.verdict}</h3>
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-800 shadow-sm">
+              Tamper Signal: {report.anomalyScore}% • {report.dimensions}
+            </span>
+          </div>
+          {report.softwareFlags.length > 0 ? (
+            <p className="rounded-lg bg-red-100 p-2.5 text-xs font-bold text-red-800">
+              Editing app signature found inside file: {report.softwareFlags.join(", ")}
+            </p>
+          ) : (
+            <p className="text-xs text-slate-600">
+              No editing app name found in file header. Look at bright glowing areas in the ELA map below.
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${previewUrl ? "" : "hidden"}`}>
+        <div>
+          <p className="mb-1 text-xs font-bold text-slate-600">Original Screenshot</p>
+          {previewUrl && <img src={previewUrl} alt="Uploaded receipt" className="w-full rounded-xl border border-slate-200" />}
+        </div>
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <p className="text-xs font-bold text-slate-600">ELA Tamper Heatmap</p>
+            {report && (
+              <button onClick={downloadEla} className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline">
+                <Download className="h-3.5 w-3.5" /> Save Map
+              </button>
+            )}
+          </div>
+          <canvas ref={elaCanvasRef} className="w-full rounded-xl border border-slate-200 bg-black" />
+        </div>
+      </div>
+    </div>
+  );
+}

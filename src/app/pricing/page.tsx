@@ -96,11 +96,13 @@ export default function PricingPage() {
         {/* Free Plan */}
         <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
           <div className="text-sm font-bold text-slate-500">FREE PLAN</div>
-          <div className="text-3xl font-extrabold text-slate-900">{CURRENCIES[currency].symbol}0 <span className="text-sm font-normal text-slate-500">/ forever</span></div>
+          <div className="text-3xl font-extrabold text-slate-900">
+            {CURRENCIES[currency].symbol}0 <span className="text-sm font-normal text-slate-500">/ forever</span>
+          </div>
           <ul className="space-y-2.5 text-sm text-slate-700">
-            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> 3 tool conversions per day</li>
+            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> 5 tool conversions per day</li>
             <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> All 49+ tools included</li>
-            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> Offline PWA mode</li>
+            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> Installable mobile web app</li>
             <li className="flex items-center gap-2 text-slate-400">• Ad-supported</li>
           </ul>
         </div>
@@ -116,7 +118,7 @@ export default function PricingPage() {
           <ul className="space-y-2.5 text-sm text-slate-700">
             <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> <strong>Unlimited</strong> daily conversions</li>
             <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> <strong>Zero Ads</strong> everywhere</li>
-            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> Full offline saving & priority AI</li>
+            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> Save work locally &amp; priority AI</li>
           </ul>
 
           {isPro ? (

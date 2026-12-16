@@ -3,6 +3,9 @@ import Link from "next/link";
 import { ArrowLeft, Lock, Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getUsageState } from "@/lib/appState";
+import { useLang } from "@/lib/i18n";
+import { TOOLS } from "@/data/tools";
+import ToolGuide from "@/components/ToolGuide";
 
 interface ToolShellProps {
   title: string;
@@ -15,6 +18,11 @@ export default function ToolShell({ title, description, children }: ToolShellPro
   const [isPro, setIsPro] = useState(false);
   const [remaining, setRemaining] = useState(5);
   const [shareUrl, setShareUrl] = useState("");
+  const { t } = useLang();
+
+  const adsClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
+  const adsSlot = process.env.NEXT_PUBLIC_ADSENSE_SLOT;
+  const matchedTool = TOOLS.find((item) => item.name === title);
 
   useEffect(() => {
     setShareUrl(window.location.href);
@@ -28,6 +36,16 @@ export default function ToolShell({ title, description, children }: ToolShellPro
     return () => window.removeEventListener("ht-usage-updated", refresh);
   }, []);
 
+  useEffect(() => {
+    if (isPro || !adsClient || !adsSlot) return;
+    try {
+      // @ts-expect-error adsbygoogle global
+      (window.adsbygoogle = window.adsbygoogle || []).push({});
+    } catch {
+      // Ignore until AdSense loads
+    }
+  }, [isPro, adsClient, adsSlot]);
+
   const waShare = `https://wa.me/?text=${encodeURIComponent(
     `Check out this free "${title}" tool on Hustler Tools: ${shareUrl}`
   )}`;
@@ -35,11 +53,8 @@ export default function ToolShell({ title, description, children }: ToolShellPro
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 hover:underline"
-        >
-          <ArrowLeft className="h-4 w-4" /> All Tools
+        <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 hover:underline">
+          <ArrowLeft className="h-4 w-4" /> {t.allTools}
         </Link>
         <div className="flex items-center gap-2">
           {shareUrl && (
@@ -49,12 +64,12 @@ export default function ToolShell({ title, description, children }: ToolShellPro
               rel="noreferrer"
               className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-700"
             >
-              <Share2 className="h-3 w-3" /> Share on WhatsApp
+              <Share2 className="h-3 w-3" /> {t.shareWa}
             </a>
           )}
           {!isPro && (
             <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
-              {remaining}/5 left today
+              {remaining}/5 {t.leftToday}
             </span>
           )}
         </div>
@@ -67,15 +82,13 @@ export default function ToolShell({ title, description, children }: ToolShellPro
         {!isPro && remaining === 0 ? (
           <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-5 text-center">
             <Lock className="mx-auto h-7 w-7 text-amber-600" />
-            <h2 className="mt-2 text-base font-bold text-slate-900">Daily Free Limit Reached (5/5)</h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Upgrade to Hustler Pro for unlimited conversions, zero ads, and cloud backup.
-            </p>
+            <h2 className="mt-2 text-base font-bold text-slate-900">{t.limitTitle}</h2>
+            <p className="mt-1 text-sm text-slate-600">{t.limitDesc}</p>
             <Link
               href="/pricing"
               className="mt-4 inline-block rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
             >
-              Unlock Unlimited — $3/mo
+              {t.unlockBtn} — $3/mo
             </Link>
           </div>
         ) : (
@@ -83,13 +96,25 @@ export default function ToolShell({ title, description, children }: ToolShellPro
         )}
       </div>
 
+      <ToolGuide title={title} categoryId={matchedTool?.categoryId || "everyday"} />
+
       {!isPro && (
-        <div
-          aria-label="Advertisement"
-          className="flex min-h-[90px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-100/70 p-4 text-center text-xs text-slate-400"
-        >
-          Ad Space (Google AdSense) — Removed automatically on Pro Plan
-        </div>
+        adsClient && adsSlot ? (
+          <ins
+            className="adsbygoogle block min-h-[90px] w-full overflow-hidden rounded-xl"
+            data-ad-client={adsClient}
+            data-ad-slot={adsSlot}
+            data-ad-format="auto"
+            data-full-width-responsive="true"
+          />
+        ) : (
+          <div
+            aria-label="Advertisement"
+            className="flex min-h-[90px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-100/70 p-4 text-center text-xs text-slate-400"
+          >
+            Ad Space (Google AdSense) — Removed automatically on Pro Plan
+          </div>
+        )
       )}
     </div>
   );

@@ -28,7 +28,7 @@ export function detectDefaultCurrency(): CurrencyCode {
   return "USD";
 }
 
-const DAILY_FREE_LIMIT = 3;
+const DAILY_FREE_LIMIT = 5;
 
 export function getUsageState(): { used: number; limit: number; isPro: boolean; remaining: number } {
   if (typeof window === "undefined") {
@@ -68,7 +68,6 @@ export function consumeUsage(): { allowed: boolean; remaining: number } {
   return { allowed: true, remaining: Math.max(0, state.limit - nextCount) };
 }
 
-// IndexedDB helper for saving work offline
 export function saveOfflineWork(key: string, data: unknown) {
   if (typeof window === "undefined") return;
   try {

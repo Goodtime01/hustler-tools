@@ -1,7 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Wifi, WifiOff, Zap, Crown } from "lucide-react";
+import { Zap, Crown, LogIn, LogOut, Cloud } from "lucide-react";
+import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, User } from "firebase/auth";
+import { auth, isFirebaseConfigured } from "@/lib/firebase";
+import { restoreCloudToLocal, syncLocalToCloud } from "@/lib/cloudSync";
 import {
   CURRENCIES,
   CurrencyCode,
@@ -10,26 +13,34 @@ import {
 } from "@/lib/appState";
 
 export default function Navbar() {
-  const [online, setOnline] = useState(true);
   const [currency, setCurrency] = useState<CurrencyCode>("USD");
   const [usage, setUsage] = useState({ used: 0, limit: 5, isPro: false, remaining: 5 });
+  const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
-    setOnline(navigator.onLine);
     setCurrency(detectDefaultCurrency());
     setUsage(getUsageState());
 
-    const onOnline = () => setOnline(true);
-    const onOffline = () => setOnline(false);
     const onUsage = () => setUsage(getUsageState());
-
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
     window.addEventListener("ht-usage-updated", onUsage);
+
+    let unsub = () => {};
+    if (isFirebaseConfigured && auth) {
+      unsub = onAuthStateChanged(auth, async (u) => {
+        setUser(u);
+        if (u) await restoreCloudToLocal(u.uid);
+      });
+    }
+
+    const onWorkSaved = () => {
+      if (auth?.currentUser) syncLocalToCloud(auth.currentUser.uid);
+    };
+    window.addEventListener("ht-work-saved", onWorkSaved);
+
     return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
       window.removeEventListener("ht-usage-updated", onUsage);
+      window.removeEventListener("ht-work-saved", onWorkSaved);
+      unsub();
     };
   }, []);
 
@@ -39,9 +50,18 @@ export default function Navbar() {
     window.dispatchEvent(new Event("ht-currency-updated"));
   };
 
+  const handleGoogleLogin = async () => {
+    if (!auth) return;
+    try {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+    } catch {
+      alert("Pop-up blocked or cancelled. Please allow pop-ups in your browser to sign in with Google.");
+    }
+  };
+
   return (
     <header className="sticky top-0 z-40 border-b border-emerald-100 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
         <Link href="/" className="flex items-center gap-2">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-lg font-extrabold text-white shadow-sm">
             H
@@ -52,16 +72,7 @@ export default function Navbar() {
           </div>
         </Link>
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          <span
-            className={`hidden items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium sm:inline-flex ${
-              online ? "bg-emerald-50 text-emerald-700" : "bg-amber-100 text-amber-800"
-            }`}
-          >
-            {online ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-            {online ? "Online" : "Offline"}
-          </span>
-
+        <div className="flex items-center gap-2">
           <select
             aria-label="Currency"
             value={currency}
@@ -69,24 +80,40 @@ export default function Navbar() {
             className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500"
           >
             {Object.keys(CURRENCIES).map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
+              <option key={c} value={c}>{c}</option>
             ))}
           </select>
 
+          {isFirebaseConfigured && (
+            user ? (
+              <button
+                onClick={() => auth && signOut(auth)}
+                title="Synced with Google — Tap to Sign Out"
+                className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800"
+              >
+                <Cloud className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{user.displayName?.split(" ")[0] || "Synced"}</span>
+                <LogOut className="h-3 w-3 opacity-70" />
+              </button>
+            ) : (
+              <button
+                onClick={handleGoogleLogin}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:border-emerald-400"
+              >
+                <LogIn className="h-3.5 w-3.5 text-emerald-600" />
+                <span className="hidden sm:inline">Sync</span>
+              </button>
+            )
+          )}
+
           <Link
             href="/pricing"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
+            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
           >
             {usage.isPro ? (
-              <>
-                <Crown className="h-3.5 w-3.5" /> Pro Unlimited
-              </>
+              <><Crown className="h-3.5 w-3.5" /> Pro Unlimited</>
             ) : (
-              <>
-                <Zap className="h-3.5 w-3.5" /> {usage.remaining}/5 Free • Go Pro ({CURRENCIES[currency].proPriceFormatted})
-              </>
+              <><Zap className="h-3.5 w-3.5" /> {usage.remaining}/5 • Go Pro ({CURRENCIES[currency].proPriceFormatted})</>
             )}
           </Link>
         </div>

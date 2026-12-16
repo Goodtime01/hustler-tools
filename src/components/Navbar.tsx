@@ -5,6 +5,7 @@ import { Zap, Crown, LogIn, LogOut, Cloud } from "lucide-react";
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, User } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
 import { restoreCloudToLocal, syncLocalToCloud } from "@/lib/cloudSync";
+import { LANG_LABELS, LangCode, setAppLang, useLang } from "@/lib/i18n";
 import {
   CURRENCIES,
   CurrencyCode,
@@ -16,6 +17,7 @@ export default function Navbar() {
   const [currency, setCurrency] = useState<CurrencyCode>("USD");
   const [usage, setUsage] = useState({ used: 0, limit: 5, isPro: false, remaining: 5 });
   const [user, setUser] = useState<User | null>(null);
+  const { lang, t } = useLang();
 
   useEffect(() => {
     setCurrency(detectDefaultCurrency());
@@ -68,11 +70,22 @@ export default function Navbar() {
           </span>
           <div>
             <div className="text-base font-bold leading-tight text-slate-900">Hustler Tools</div>
-            <div className="text-[11px] font-medium text-emerald-700">Solve everyday hustle in 1 click</div>
+            <div className="text-[11px] font-medium text-emerald-700">{t.tagline}</div>
           </div>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <select
+            aria-label="Language"
+            value={lang}
+            onChange={(e) => setAppLang(e.target.value as LangCode)}
+            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500"
+          >
+            {(Object.keys(LANG_LABELS) as LangCode[]).map((code) => (
+              <option key={code} value={code}>{LANG_LABELS[code]}</option>
+            ))}
+          </select>
+
           <select
             aria-label="Currency"
             value={currency}
@@ -101,7 +114,7 @@ export default function Navbar() {
                 className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:border-emerald-400"
               >
                 <LogIn className="h-3.5 w-3.5 text-emerald-600" />
-                <span className="hidden sm:inline">Sync</span>
+                <span className="hidden sm:inline">{t.syncBtn}</span>
               </button>
             )
           )}
@@ -111,9 +124,9 @@ export default function Navbar() {
             className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
           >
             {usage.isPro ? (
-              <><Crown className="h-3.5 w-3.5" /> Pro Unlimited</>
+              <><Crown className="h-3.5 w-3.5" /> Pro</>
             ) : (
-              <><Zap className="h-3.5 w-3.5" /> {usage.remaining}/5 • Go Pro ({CURRENCIES[currency].proPriceFormatted})</>
+              <><Zap className="h-3.5 w-3.5" /> {usage.remaining}/5 • {t.goPro} ({CURRENCIES[currency].proPriceFormatted})</>
             )}
           </Link>
         </div>

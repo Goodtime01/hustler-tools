@@ -72,6 +72,7 @@ export function saveOfflineWork(key: string, data: unknown) {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(`ht_work_${key}`, JSON.stringify({ savedAt: Date.now(), data }));
+    window.dispatchEvent(new Event("ht-work-saved"));
   } catch (e) {
     console.warn("Storage full", e);
   }

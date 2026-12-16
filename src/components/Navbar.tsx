@@ -12,7 +12,7 @@ import {
 export default function Navbar() {
   const [online, setOnline] = useState(true);
   const [currency, setCurrency] = useState<CurrencyCode>("USD");
-  const [usage, setUsage] = useState({ used: 0, limit: 3, isPro: false, remaining: 3 });
+  const [usage, setUsage] = useState({ used: 0, limit: 5, isPro: false, remaining: 5 });
 
   useEffect(() => {
     setOnline(navigator.onLine);
@@ -53,17 +53,15 @@ export default function Navbar() {
         </Link>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Online / Offline Badge */}
           <span
             className={`hidden items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium sm:inline-flex ${
               online ? "bg-emerald-50 text-emerald-700" : "bg-amber-100 text-amber-800"
             }`}
           >
             {online ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-            {online ? "Online" : "Offline Mode"}
+            {online ? "Online" : "Offline"}
           </span>
 
-          {/* Currency Selector */}
           <select
             aria-label="Currency"
             value={currency}
@@ -77,7 +75,6 @@ export default function Navbar() {
             ))}
           </select>
 
-          {/* Daily Limit / Pro Pill */}
           <Link
             href="/pricing"
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
@@ -88,7 +85,7 @@ export default function Navbar() {
               </>
             ) : (
               <>
-                <Zap className="h-3.5 w-3.5" /> {usage.remaining}/3 Free • Go Pro ({CURRENCIES[currency].proPriceFormatted})
+                <Zap className="h-3.5 w-3.5" /> {usage.remaining}/5 Free • Go Pro ({CURRENCIES[currency].proPriceFormatted})
               </>
             )}
           </Link>

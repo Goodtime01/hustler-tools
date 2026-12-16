@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowLeft, WifiOff, Lock } from "lucide-react";
+import { ArrowLeft, Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getUsageState } from "@/lib/appState";
 
@@ -11,9 +11,9 @@ interface ToolShellProps {
   children: React.ReactNode;
 }
 
-export default function ToolShell({ title, description, offlineReady, children }: ToolShellProps) {
+export default function ToolShell({ title, description, children }: ToolShellProps) {
   const [isPro, setIsPro] = useState(false);
-  const [remaining, setRemaining] = useState(3);
+  const [remaining, setRemaining] = useState(5);
 
   useEffect(() => {
     const refresh = () => {
@@ -35,23 +35,11 @@ export default function ToolShell({ title, description, offlineReady, children }
         >
           <ArrowLeft className="h-4 w-4" /> All Tools
         </Link>
-        <div className="flex items-center gap-2 text-xs">
-          {offlineReady && (
-            <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700">
-              Works Offline
-            </span>
-          )}
-          {!offlineReady && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-600">
-              <WifiOff className="h-3 w-3" /> Needs Internet
-            </span>
-          )}
-          {!isPro && (
-            <span className="rounded-full bg-amber-50 px-2.5 py-1 font-medium text-amber-800">
-              {remaining} free left today
-            </span>
-          )}
-        </div>
+        {!isPro && (
+          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
+            {remaining}/5 free left today
+          </span>
+        )}
       </div>
 
       <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm sm:p-7">
@@ -61,7 +49,7 @@ export default function ToolShell({ title, description, offlineReady, children }
         {!isPro && remaining === 0 ? (
           <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-5 text-center">
             <Lock className="mx-auto h-7 w-7 text-amber-600" />
-            <h2 className="mt-2 text-base font-bold text-slate-900">Daily Free Limit Reached (3/3)</h2>
+            <h2 className="mt-2 text-base font-bold text-slate-900">Daily Free Limit Reached (5/5)</h2>
             <p className="mt-1 text-sm text-slate-600">
               Upgrade to Hustler Pro for unlimited conversions, zero ads, and cloud backup.
             </p>
@@ -77,13 +65,11 @@ export default function ToolShell({ title, description, offlineReady, children }
         )}
       </div>
 
-      {/* Google AdSense Container (Automatically hidden for Pro users) */}
       {!isPro && (
         <div
           aria-label="Advertisement"
           className="flex min-h-[90px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-100/70 p-4 text-center text-xs text-slate-400"
         >
-          {/* Replace with your <ins className="adsbygoogle" ... /> unit in Phase 6 */}
           Ad Space (Google AdSense) — Removed automatically on Pro Plan
         </div>
       )}

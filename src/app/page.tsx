@@ -4,6 +4,7 @@ import Link from "next/link";
 import * as Icons from "lucide-react";
 import { Search, Zap, Star, Clock } from "lucide-react";
 import { CATEGORIES, TOOLS } from "@/data/tools";
+import { useLang } from "@/lib/i18n";
 
 function DynamicIcon({ name }: { name: string }) {
   const IconComp = (Icons as unknown as Record<string, React.ComponentType<{ className?: string }>>)[name] || Icons.Wrench;
@@ -15,6 +16,7 @@ export default function HomePage() {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [favorites, setFavorites] = useState<string[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
+  const { t, catTitles } = useLang();
 
   useEffect(() => {
     try {
@@ -28,9 +30,7 @@ export default function HomePage() {
   }, []);
 
   const toggleFavorite = (slug: string) => {
-    const next = favorites.includes(slug)
-      ? favorites.filter((s) => s !== slug)
-      : [slug, ...favorites];
+    const next = favorites.includes(slug) ? favorites.filter((s) => s !== slug) : [slug, ...favorites];
     setFavorites(next);
     localStorage.setItem("ht_favorites", JSON.stringify(next));
   };
@@ -41,13 +41,9 @@ export default function HomePage() {
     localStorage.setItem("ht_recent", JSON.stringify(next));
   };
 
-  const pinnedTools = useMemo(
-    () => TOOLS.filter((t) => favorites.includes(t.slug)),
-    [favorites]
-  );
-
+  const pinnedTools = useMemo(() => TOOLS.filter((tool) => favorites.includes(tool.slug)), [favorites]);
   const recentTools = useMemo(
-    () => recent.map((slug) => TOOLS.find((t) => t.slug === slug)).filter(Boolean) as typeof TOOLS,
+    () => recent.map((slug) => TOOLS.find((tool) => tool.slug === slug)).filter(Boolean) as typeof TOOLS,
     [recent]
   );
 
@@ -67,18 +63,13 @@ export default function HomePage() {
 
   return (
     <div className="space-y-8">
-      {/* Hero + Search */}
       <section className="rounded-3xl bg-gradient-to-br from-emerald-600 to-emerald-800 px-5 py-9 text-white shadow-md sm:px-10 sm:py-12">
         <div className="mx-auto max-w-2xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
-            <Zap className="h-3.5 w-3.5" /> 49+ Fast Everyday Tools
+            <Zap className="h-3.5 w-3.5" /> {t.heroBadge}
           </span>
-          <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Solve everyday hustle in 1 click
-          </h1>
-          <p className="mt-2 text-sm text-emerald-50 sm:text-base">
-            PDFs, fake receipt detection, AI writing, invoices, WhatsApp evidence, loans & more—built for phones & slow networks.
-          </p>
+          <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{t.heroTitle}</h1>
+          <p className="mt-2 text-sm text-emerald-50 sm:text-base">{t.heroSub}</p>
 
           <div className="relative mt-6">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
@@ -86,30 +77,29 @@ export default function HomePage() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search any tool (e.g. PDF, invoice, fake receipt, Pidgin, solar)..."
+              placeholder={t.searchPlaceholder}
               className="w-full rounded-2xl border-0 bg-white py-3.5 pl-12 pr-4 text-sm text-slate-900 shadow-lg outline-none placeholder:text-slate-400 focus:ring-4 focus:ring-emerald-300"
             />
           </div>
         </div>
       </section>
 
-      {/* Pinned Favorites & Recent Tools */}
       {!query && (pinnedTools.length > 0 || recentTools.length > 0) && (
         <section className="space-y-4 rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm">
           {pinnedTools.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-amber-600">
-                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" /> Pinned Favorites
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" /> {t.pinned}
               </div>
               <div className="flex flex-wrap gap-2">
-                {pinnedTools.map((t) => (
+                {pinnedTools.map((tool) => (
                   <Link
-                    key={t.slug}
-                    href={`/tools/${t.slug}`}
-                    onClick={() => recordRecent(t.slug)}
+                    key={tool.slug}
+                    href={`/tools/${tool.slug}`}
+                    onClick={() => recordRecent(tool.slug)}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-amber-100"
                   >
-                    {t.name}
+                    {tool.name}
                   </Link>
                 ))}
               </div>
@@ -119,16 +109,16 @@ export default function HomePage() {
           {recentTools.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-emerald-700">
-                <Clock className="h-3.5 w-3.5" /> Recently Used
+                <Clock className="h-3.5 w-3.5" /> {t.recent}
               </div>
               <div className="flex flex-wrap gap-2">
-                {recentTools.map((t) => (
+                {recentTools.map((tool) => (
                   <Link
-                    key={t.slug}
-                    href={`/tools/${t.slug}`}
+                    key={tool.slug}
+                    href={`/tools/${tool.slug}`}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
                   >
-                    {t.name}
+                    {tool.name}
                   </Link>
                 ))}
               </div>
@@ -137,7 +127,6 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* Category Filter Pills */}
       <section className="flex gap-2 overflow-x-auto pb-1">
         <button
           onClick={() => setSelectedCategory("all")}
@@ -147,7 +136,7 @@ export default function HomePage() {
               : "border border-slate-200 bg-white text-slate-700 hover:border-emerald-300"
           }`}
         >
-          All Tools ({TOOLS.length})
+          {t.allTools} ({TOOLS.length})
         </button>
         {CATEGORIES.map((cat) => (
           <button
@@ -159,23 +148,19 @@ export default function HomePage() {
                 : "border border-slate-200 bg-white text-slate-700 hover:border-emerald-300"
             }`}
           >
-            {cat.emoji} {cat.title}
+            {cat.emoji} {catTitles[cat.id] || cat.title}
           </button>
         ))}
       </section>
 
-      {/* Tools By Category */}
       {filteredTools.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
-          <p className="font-semibold text-slate-700">No tool matched &ldquo;{query}&rdquo;</p>
+          <p className="font-semibold text-slate-700">{t.noMatch} &ldquo;{query}&rdquo;</p>
           <button
-            onClick={() => {
-              setQuery("");
-              setSelectedCategory("all");
-            }}
+            onClick={() => { setQuery(""); setSelectedCategory("all"); }}
             className="mt-3 text-sm font-bold text-emerald-600 hover:underline"
           >
-            Show all 49 tools
+            {t.showAll}
           </button>
         </div>
       ) : (
@@ -183,19 +168,19 @@ export default function HomePage() {
           {CATEGORIES.filter(
             (c) =>
               (selectedCategory === "all" || selectedCategory === c.id) &&
-              filteredTools.some((t) => t.categoryId === c.id)
+              filteredTools.some((item) => item.categoryId === c.id)
           ).map((cat) => {
-            const catTools = filteredTools.filter((t) => t.categoryId === cat.id);
+            const catTools = filteredTools.filter((item) => item.categoryId === cat.id);
             return (
               <section key={cat.id} className="space-y-4">
                 <div className="flex items-baseline justify-between border-b border-slate-200 pb-2">
                   <div>
                     <h2 className="text-lg font-extrabold text-slate-900 sm:text-xl">
-                      {cat.emoji} {cat.title}
+                      {cat.emoji} {catTitles[cat.id] || cat.title}
                     </h2>
                     <p className="text-xs text-slate-500">{cat.description}</p>
                   </div>
-                  <span className="text-xs font-semibold text-emerald-700">{catTools.length} tools</span>
+                  <span className="text-xs font-semibold text-emerald-700">{catTools.length} {t.toolsCount}</span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

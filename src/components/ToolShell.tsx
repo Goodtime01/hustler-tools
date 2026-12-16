@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowLeft, Lock } from "lucide-react";
+import { ArrowLeft, Lock, Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getUsageState } from "@/lib/appState";
 
@@ -14,8 +14,10 @@ interface ToolShellProps {
 export default function ToolShell({ title, description, children }: ToolShellProps) {
   const [isPro, setIsPro] = useState(false);
   const [remaining, setRemaining] = useState(5);
+  const [shareUrl, setShareUrl] = useState("");
 
   useEffect(() => {
+    setShareUrl(window.location.href);
     const refresh = () => {
       const s = getUsageState();
       setIsPro(s.isPro);
@@ -26,6 +28,10 @@ export default function ToolShell({ title, description, children }: ToolShellPro
     return () => window.removeEventListener("ht-usage-updated", refresh);
   }, []);
 
+  const waShare = `https://wa.me/?text=${encodeURIComponent(
+    `Check out this free "${title}" tool on Hustler Tools: ${shareUrl}`
+  )}`;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -35,11 +41,23 @@ export default function ToolShell({ title, description, children }: ToolShellPro
         >
           <ArrowLeft className="h-4 w-4" /> All Tools
         </Link>
-        {!isPro && (
-          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
-            {remaining}/5 free left today
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {shareUrl && (
+            <a
+              href={waShare}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-700"
+            >
+              <Share2 className="h-3 w-3" /> Share on WhatsApp
+            </a>
+          )}
+          {!isPro && (
+            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
+              {remaining}/5 left today
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm sm:p-7">

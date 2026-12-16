@@ -1,8 +1,8 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import * as Icons from "lucide-react";
-import { Search, Zap } from "lucide-react";
+import { Search, Zap, Star, Clock } from "lucide-react";
 import { CATEGORIES, TOOLS } from "@/data/tools";
 
 function DynamicIcon({ name }: { name: string }) {
@@ -13,6 +13,43 @@ function DynamicIcon({ name }: { name: string }) {
 export default function HomePage() {
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [recent, setRecent] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const f = JSON.parse(localStorage.getItem("ht_favorites") || "[]");
+      const r = JSON.parse(localStorage.getItem("ht_recent") || "[]");
+      if (Array.isArray(f)) setFavorites(f);
+      if (Array.isArray(r)) setRecent(r);
+    } catch {
+      // Ignore storage parse error
+    }
+  }, []);
+
+  const toggleFavorite = (slug: string) => {
+    const next = favorites.includes(slug)
+      ? favorites.filter((s) => s !== slug)
+      : [slug, ...favorites];
+    setFavorites(next);
+    localStorage.setItem("ht_favorites", JSON.stringify(next));
+  };
+
+  const recordRecent = (slug: string) => {
+    const next = [slug, ...recent.filter((s) => s !== slug)].slice(0, 4);
+    setRecent(next);
+    localStorage.setItem("ht_recent", JSON.stringify(next));
+  };
+
+  const pinnedTools = useMemo(
+    () => TOOLS.filter((t) => favorites.includes(t.slug)),
+    [favorites]
+  );
+
+  const recentTools = useMemo(
+    () => recent.map((slug) => TOOLS.find((t) => t.slug === slug)).filter(Boolean) as typeof TOOLS,
+    [recent]
+  );
 
   const filteredTools = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -55,6 +92,50 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Pinned Favorites & Recent Tools */}
+      {!query && (pinnedTools.length > 0 || recentTools.length > 0) && (
+        <section className="space-y-4 rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm">
+          {pinnedTools.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-amber-600">
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" /> Pinned Favorites
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {pinnedTools.map((t) => (
+                  <Link
+                    key={t.slug}
+                    href={`/tools/${t.slug}`}
+                    onClick={() => recordRecent(t.slug)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-amber-100"
+                  >
+                    {t.name}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {recentTools.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-emerald-700">
+                <Clock className="h-3.5 w-3.5" /> Recently Used
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {recentTools.map((t) => (
+                  <Link
+                    key={t.slug}
+                    href={`/tools/${t.slug}`}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+                  >
+                    {t.name}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Category Filter Pills */}
       <section className="flex gap-2 overflow-x-auto pb-1">
@@ -118,23 +199,39 @@ export default function HomePage() {
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {catTools.map((tool) => (
-                    <Link
-                      key={tool.slug}
-                      href={`/tools/${tool.slug}`}
-                      className="group flex items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:border-emerald-400 hover:shadow-md"
-                    >
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 group-hover:bg-emerald-100">
-                        <DynamicIcon name={tool.icon} />
+                  {catTools.map((tool) => {
+                    const isPinned = favorites.includes(tool.slug);
+                    return (
+                      <div
+                        key={tool.slug}
+                        className="group relative flex items-start rounded-2xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:border-emerald-400 hover:shadow-md"
+                      >
+                        <Link
+                          href={`/tools/${tool.slug}`}
+                          onClick={() => recordRecent(tool.slug)}
+                          className="flex min-w-0 flex-1 items-start gap-3.5 pr-7"
+                        >
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 group-hover:bg-emerald-100">
+                            <DynamicIcon name={tool.icon} />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="truncate text-sm font-bold text-slate-900 group-hover:text-emerald-700">
+                              {tool.name}
+                            </h3>
+                            <p className="mt-1 line-clamp-2 text-xs text-slate-500">{tool.description}</p>
+                          </div>
+                        </Link>
+                        <button
+                          type="button"
+                          aria-label={isPinned ? "Unpin tool" : "Pin tool"}
+                          onClick={() => toggleFavorite(tool.slug)}
+                          className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-300 hover:bg-amber-50 hover:text-amber-500"
+                        >
+                          <Star className={`h-4 w-4 ${isPinned ? "fill-amber-400 text-amber-500" : ""}`} />
+                        </button>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="truncate text-sm font-bold text-slate-900 group-hover:text-emerald-700">
-                          {tool.name}
-                        </h3>
-                        <p className="mt-1 line-clamp-2 text-xs text-slate-500">{tool.description}</p>
-                      </div>
-                    </Link>
-                  ))}
+                    );
+                  })}
                 </div>
               </section>
             );

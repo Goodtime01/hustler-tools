@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import * as Icons from "lucide-react";
-import { Search, Wifi } from "lucide-react";
+import { Search, Zap } from "lucide-react";
 import { CATEGORIES, TOOLS } from "@/data/tools";
 
 function DynamicIcon({ name }: { name: string }) {
@@ -34,7 +34,7 @@ export default function HomePage() {
       <section className="rounded-3xl bg-gradient-to-br from-emerald-600 to-emerald-800 px-5 py-9 text-white shadow-md sm:px-10 sm:py-12">
         <div className="mx-auto max-w-2xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
-            <Wifi className="h-3.5 w-3.5" /> 49+ Fast Tools • Works Offline
+            <Zap className="h-3.5 w-3.5" /> 49+ Fast Everyday Tools
           </span>
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
             Solve everyday hustle in 1 click
@@ -43,7 +43,6 @@ export default function HomePage() {
             PDFs, fake receipt detection, AI writing, invoices, WhatsApp evidence, loans & more—built for phones & slow networks.
           </p>
 
-          {/* Search Bar */}
           <div className="relative mt-6">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
             <input
@@ -129,16 +128,9 @@ export default function HomePage() {
                         <DynamicIcon name={tool.icon} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="truncate text-sm font-bold text-slate-900 group-hover:text-emerald-700">
-                            {tool.name}
-                          </h3>
-                          {tool.offlineReady && (
-                            <span className="shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                              Offline
-                            </span>
-                          )}
-                        </div>
+                        <h3 className="truncate text-sm font-bold text-slate-900 group-hover:text-emerald-700">
+                          {tool.name}
+                        </h3>
                         <p className="mt-1 line-clamp-2 text-xs text-slate-500">{tool.description}</p>
                       </div>
                     </Link>

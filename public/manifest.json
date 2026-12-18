@@ -1,21 +1,50 @@
 {
+  "id": "/",
   "name": "Hustler Tools - Solve Everyday Hustle in 1 Click",
   "short_name": "Hustler Tools",
-  "description": "Fast, offline-ready everyday PDF, AI, business, money, WhatsApp, and safety tools.",
+  "description": "49+ fast mobile tools for PDFs, fake receipt detection, AI writing, invoices, WhatsApp evidence, loans and more.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#ffffff",
   "theme_color": "#059669",
+  "categories": ["utilities", "productivity", "business"],
   "icons": [
     {
-      "src": "/icon-192.svg",
+      "src": "/icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "/icon-192.svg",
+      "src": "/icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Secret Note",
+      "short_name": "Secret Note",
+      "url": "/tools/secret-note"
+    },
+    {
+      "name": "Invoice Generator",
+      "short_name": "Invoice",
+      "url": "/tools/invoice-generator"
+    },
+    {
+      "name": "Fake Receipt Checker",
+      "short_name": "Receipt Check",
+      "url": "/tools/fake-receipt-checker"
     }
   ]
 }

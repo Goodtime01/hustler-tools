@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.onrender.hustler_tools.twa",
+        "sha256_cert_fingerprints": ["49:02:4E:BF:F4:B8:9F:FF:35:CF:BA:33:37:14:0D:45:99:4C:20:40:33:DC:04:C1:8B:09:45:80:B5:E3:60:D6"]
+      }
+    }]
